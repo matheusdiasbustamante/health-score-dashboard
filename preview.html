@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Health Score | CS Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  body { background:#f8fafc; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+  .card { background:white; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06); padding:1.25rem; }
+  .badge { display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge-green  { background:#d1fae5; color:#065f46; }
+  .badge-yellow { background:#fef3c7; color:#92400e; }
+  .badge-red    { background:#fee2e2; color:#991b1b; }
+  .badge-blue   { background:#dbeafe; color:#1e40af; }
+  .badge-indigo { background:#e0e7ff; color:#3730a3; }
+  .badge-gray   { background:#f3f4f6; color:#374151; }
+  .row-hover:hover { background:#f8fafc; cursor:pointer; }
+  .progress-bar { height:8px; border-radius:4px; background:#e5e7eb; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:4px; transition:width .4s ease; }
+  .metric-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f3f4f6; }
+  .metric-row:last-child { border-bottom:none; }
+  select { border:1px solid #d1d5db; border-radius:8px; padding:6px 12px; font-size:14px; background:white; color:#374151; outline:none; }
+  select:focus { border-color:#3b82f6; box-shadow:0 0 0 2px rgba(59,130,246,.2); }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav style="background:white;border-bottom:1px solid #e5e7eb;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div style="width:32px;height:32px;background:#2563eb;border-radius:8px;display:flex;align-items:center;justify-content:center;">
+      <span style="color:white;font-size:13px;font-weight:700;">HS</span>
+    </div>
+    <span style="font-weight:600;font-size:17px;color:#111827;">Health Score</span>
+  </div>
+  <span style="font-size:13px;color:#9ca3af;">Customer Success Dashboard</span>
+</nav>
+
+<main style="max-width:1200px;margin:0 auto;padding:24px 16px;">
+
+  <!-- DASHBOARD VIEW -->
+  <div id="view-dashboard">
+
+    <!-- Header -->
+    <div style="margin-bottom:20px;">
+      <h1 style="font-size:22px;font-weight:700;color:#111827;margin:0 0 4px;">Dashboard de Health Score</h1>
+      <p style="font-size:13px;color:#6b7280;margin:0;">Período: Abr/25 · <span id="total-count">20</span> contas</p>
+    </div>
+
+    <!-- Filters -->
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+      <select id="csm-filter" onchange="applyFilters()">
+        <option value="Todos">👤 Todos os CSMs</option>
+        <option value="Ana Costa">Ana Costa</option>
+        <option value="Bruno Mendes">Bruno Mendes</option>
+        <option value="Carla Lima">Carla Lima</option>
+      </select>
+      <select id="tier-filter" onchange="applyFilters()">
+        <option value="Todos">🏢 Todos os Tiers</option>
+        <option value="Enterprise">Enterprise</option>
+        <option value="Middle">Middle</option>
+      </select>
+      <select id="status-filter" onchange="applyFilters()">
+        <option value="Todos">📊 Todos os Status</option>
+        <option value="saudavel">Saudável (≥ 70)</option>
+        <option value="atencao">Atenção (50–69)</option>
+        <option value="risco">Em Risco (&lt; 50)</option>
+      </select>
+    </div>
+
+    <!-- Summary cards -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;" id="summary-cards"></div>
+
+    <!-- Table -->
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table style="width:100%;border-collapse:collapse;" id="accounts-table">
+        <thead>
+          <tr style="background:#f9fafb;border-bottom:1px solid #e5e7eb;">
+            <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">Empresa</th>
+            <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">Tier</th>
+            <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">CSM</th>
+            <th style="padding:12px 16px;text-align:center;font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">Health Score</th>
+            <th style="padding:12px 16px;text-align:center;font-size:12px;font-weight:600;color:#10b981;text-transform:uppercase;letter-spacing:.05em;">Usabilidade</th>
+            <th style="padding:12px 16px;text-align:center;font-size:12px;font-weight:600;color:#8b5cf6;text-transform:uppercase;letter-spacing:.05em;">Performance</th>
+            <th style="padding:12px 16px;text-align:center;font-size:12px;font-weight:600;color:#f59e0b;text-transform:uppercase;letter-spacing:.05em;">Relacionamento</th>
+            <th style="padding:12px 16px;text-align:center;font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">Tendência</th>
+            <th style="padding:12px 16px;"></th>
+          </tr>
+        </thead>
+        <tbody id="accounts-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ACCOUNT DETAIL VIEW -->
+  <div id="view-detail" style="display:none;">
+    <div style="margin-bottom:16px;">
+      <button onclick="showDashboard()" style="font-size:14px;color:#2563eb;background:none;border:none;cursor:pointer;padding:0;display:flex;align-items:center;gap:4px;">
+        ← Voltar ao Dashboard
+      </button>
+    </div>
+    <div id="detail-content"></div>
+  </div>
+
+</main>
+
+<script>
+// ══════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════
+
+const MONTHS = ['Nov/24','Dez/24','Jan/25','Fev/25','Mar/25','Abr/25'];
+
+const ACCOUNTS = [
+  {
+    id:'50239952787', name:'ADIDAS', tier:'Enterprise', csm:'Ana Costa', stores:75,
+    score:{total:85,u:30,p:40,r:15},
+    metrics:{engYoY:.17,engMeta:.15,engM2:.09,repYoY:.51,repMeta:.04,roasYoY:.91,roasM2:.34,decisor:'Sim',campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:15,campeao:0},
+    history:[{t:70,u:20,p:40,r:10},{t:75,u:30,p:35,r:10},{t:75,u:30,p:35,r:10},{t:80,u:30,p:40,r:10},{t:80,u:30,p:40,r:10},{t:85,u:30,p:40,r:15}]
+  },
+  {
+    id:'46695389877', name:'CNS', tier:'Enterprise', csm:'Ana Costa', stores:120,
+    score:{total:80,u:20,p:30,r:30},
+    metrics:{engYoY:-1,engMeta:.25,engM2:.01,repYoY:.66,repMeta:-.43,roasYoY:.86,roasM2:.31,decisor:'Sim',campeao:'Sim'},
+    pts:{engYoY:0,engMeta:10,engM2:10,repYoY:10,repMeta:0,roasYoY:10,roasM2:10,decisor:15,campeao:15},
+    history:[{t:50,u:10,p:25,r:15},{t:60,u:20,p:25,r:15},{t:65,u:20,p:25,r:20},{t:70,u:20,p:20,r:30},{t:75,u:20,p:25,r:30},{t:80,u:20,p:30,r:30}]
+  },
+  {
+    id:'7161944680', name:'SCHUTZ', tier:'Enterprise', csm:'Ana Costa', stores:100,
+    score:{total:85,u:30,p:40,r:15},
+    metrics:{engYoY:.30,engMeta:.30,engM2:.10,repYoY:.20,repMeta:.10,roasYoY:.10,roasM2:.10,decisor:'Sim',campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:15,campeao:0},
+    history:[{t:55,u:20,p:25,r:10},{t:65,u:30,p:25,r:10},{t:70,u:30,p:30,r:10},{t:75,u:30,p:30,r:15},{t:80,u:30,p:35,r:15},{t:85,u:30,p:40,r:15}]
+  },
+  {
+    id:'7162018489', name:'CAMICADO', tier:'Enterprise', csm:'Ana Costa', stores:363,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:.30,engMeta:.20,engM2:.20,repYoY:.20,repMeta:.20,roasYoY:.05,roasM2:.05,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:50,u:20,p:30,r:0},{t:55,u:20,p:35,r:0},{t:60,u:30,p:30,r:0},{t:65,u:30,p:35,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'52951698034', name:'AREZZO', tier:'Enterprise', csm:'Ana Costa', stores:99,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:.30,engMeta:.30,engM2:.20,repYoY:.20,repMeta:.20,roasYoY:.10,roasM2:.10,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'9160439808', name:'OAKLEY', tier:'Enterprise', csm:'Ana Costa', stores:4757,
+    score:{total:55,u:30,p:10,r:15},
+    metrics:{engYoY:.30,engMeta:.30,engM2:.10,repYoY:-.05,repMeta:-.10,roasYoY:-.05,roasM2:.10,decisor:'Sim',campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:0,repMeta:0,roasYoY:0,roasM2:10,decisor:15,campeao:0},
+    history:[{t:75,u:30,p:30,r:15},{t:70,u:30,p:25,r:15},{t:65,u:30,p:20,r:15},{t:60,u:30,p:20,r:10},{t:55,u:30,p:15,r:10},{t:55,u:30,p:10,r:15}]
+  },
+  {
+    id:'36407803282', name:'Mocassim Calçados', tier:'Middle', csm:'Bruno Mendes', stores:172,
+    score:{total:75,u:20,p:40,r:15},
+    metrics:{engYoY:.31,engMeta:-.07,engM2:.00,repYoY:.36,repMeta:.29,roasYoY:1.98,roasM2:.67,decisor:null,campeao:'Sim'},
+    pts:{engYoY:10,engMeta:0,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:15},
+    history:[{t:45,u:20,p:25,r:0},{t:50,u:20,p:30,r:0},{t:55,u:20,p:20,r:15},{t:60,u:20,p:25,r:15},{t:65,u:20,p:30,r:15},{t:75,u:20,p:40,r:15}]
+  },
+  {
+    id:'28934065822', name:'Ok! e VLG', tier:'Middle', csm:'Bruno Mendes', stores:310,
+    score:{total:75,u:30,p:30,r:15},
+    metrics:{engYoY:.01,engMeta:.04,engM2:.43,repYoY:-.07,repMeta:1.13,roasYoY:.48,roasM2:.62,decisor:'Sim',campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:0,repMeta:10,roasYoY:10,roasM2:10,decisor:15,campeao:0},
+    history:[{t:60,u:20,p:25,r:15},{t:65,u:30,p:20,r:15},{t:65,u:30,p:20,r:15},{t:70,u:30,p:25,r:15},{t:70,u:30,p:25,r:15},{t:75,u:30,p:30,r:15}]
+  },
+  {
+    id:'50791312677', name:'ARRANJOS EXPRESS', tier:'Middle', csm:'Bruno Mendes', stores:45,
+    score:{total:75,u:30,p:30,r:15},
+    metrics:{engYoY:.05,engMeta:.19,engM2:.04,repYoY:.08,repMeta:-.51,roasYoY:.65,roasM2:.12,decisor:null,campeao:'Sim'},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:0,roasYoY:10,roasM2:10,decisor:0,campeao:15},
+    history:[{t:55,u:20,p:20,r:15},{t:60,u:30,p:15,r:15},{t:65,u:30,p:20,r:15},{t:65,u:30,p:20,r:15},{t:70,u:30,p:25,r:15},{t:75,u:30,p:30,r:15}]
+  },
+  {
+    id:'42606353545', name:'BM SHOES', tier:'Middle', csm:'Bruno Mendes', stores:89,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:.65,engMeta:.29,engM2:.10,repYoY:5.16,repMeta:1.17,roasYoY:4.17,roasM2:.40,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:40,u:20,p:20,r:0},{t:50,u:20,p:30,r:0},{t:60,u:30,p:30,r:0},{t:65,u:30,p:35,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'28800624994', name:'VOLTAGE', tier:'Middle', csm:'Bruno Mendes', stores:230,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:1.38,engMeta:.38,engM2:.08,repYoY:11.27,repMeta:1.00,roasYoY:25.71,roasM2:.73,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'28573740971', name:'CADAMI', tier:'Middle', csm:'Bruno Mendes', stores:67,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:.07,engMeta:.29,engM2:.01,repYoY:.83,repMeta:.77,roasYoY:.91,roasM2:.21,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:60,u:30,p:30,r:0},{t:65,u:30,p:35,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'28844756355', name:'BIBE PARA DE MINAS', tier:'Middle', csm:'Carla Lima', stores:112,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:1.33,engMeta:.21,engM2:.04,repYoY:11.54,repMeta:1.13,roasYoY:13.64,roasM2:.56,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:50,u:20,p:30,r:0},{t:55,u:30,p:25,r:0},{t:60,u:30,p:30,r:0},{t:65,u:30,p:35,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'28858867105', name:'TEMPORÃO S. N. MODA', tier:'Middle', csm:'Carla Lima', stores:88,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:.04,engMeta:.19,engM2:.14,repYoY:.31,repMeta:1.94,roasYoY:.11,roasM2:.53,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:70,u:30,p:40,r:0},{t:65,u:30,p:35,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'18814688297', name:'CASA PORTEÇA', tier:'Middle', csm:'Carla Lima', stores:145,
+    score:{total:70,u:30,p:40,r:0},
+    metrics:{engYoY:4.95,engMeta:.33,engM2:.19,repYoY:6.54,repMeta:3.29,roasYoY:1.44,roasM2:.17,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:60,u:30,p:30,r:0},{t:65,u:30,p:35,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0},{t:70,u:30,p:40,r:0}]
+  },
+  {
+    id:'28643635795', name:'RICHARDS', tier:'Enterprise', csm:'Carla Lima', stores:409,
+    score:{total:85,u:30,p:40,r:15},
+    metrics:{engYoY:.30,engMeta:.20,engM2:.20,repYoY:.20,repMeta:.20,roasYoY:.20,roasM2:.20,decisor:null,campeao:'Sim'},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:15},
+    history:[{t:85,u:30,p:40,r:15},{t:70,u:30,p:25,r:15},{t:60,u:20,p:25,r:15},{t:70,u:30,p:25,r:15},{t:80,u:30,p:35,r:15},{t:85,u:30,p:40,r:15}]
+  },
+  {
+    id:'15259794333', name:'LOUNGERIE', tier:'Enterprise', csm:'Carla Lima', stores:2008,
+    score:{total:50,u:30,p:20,r:0},
+    metrics:{engYoY:.30,engMeta:.20,engM2:.20,repYoY:.20,repMeta:null,roasYoY:.10,roasM2:null,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:10,engM2:10,repYoY:10,repMeta:0,roasYoY:10,roasM2:0,decisor:0,campeao:0},
+    history:[{t:65,u:30,p:20,r:15},{t:60,u:30,p:15,r:15},{t:55,u:30,p:25,r:0},{t:55,u:30,p:25,r:0},{t:50,u:30,p:20,r:0},{t:50,u:30,p:20,r:0}]
+  },
+  {
+    id:'51219792813', name:'VIVARA', tier:'Enterprise', csm:'Carla Lima', stores:71,
+    score:{total:50,u:20,p:30,r:0},
+    metrics:{engYoY:.30,engMeta:null,engM2:.10,repYoY:null,repMeta:.20,roasYoY:.20,roasM2:.10,decisor:null,campeao:null},
+    pts:{engYoY:10,engMeta:0,engM2:10,repYoY:0,repMeta:10,roasYoY:10,roasM2:10,decisor:0,campeao:0},
+    history:[{t:65,u:30,p:20,r:15},{t:60,u:20,p:25,r:15},{t:55,u:20,p:25,r:10},{t:55,u:20,p:25,r:10},{t:50,u:20,p:30,r:0},{t:50,u:20,p:30,r:0}]
+  },
+  {
+    id:'50239828816', name:'NATURA', tier:'Middle', csm:'Ana Costa', stores:512,
+    score:{total:30,u:10,p:20,r:0},
+    metrics:{engYoY:null,engMeta:.20,engM2:null,repYoY:.20,repMeta:null,roasYoY:null,roasM2:.10,decisor:null,campeao:null},
+    pts:{engYoY:0,engMeta:10,engM2:0,repYoY:10,repMeta:0,roasYoY:0,roasM2:10,decisor:0,campeao:0},
+    history:[{t:30,u:10,p:20,r:0},{t:30,u:10,p:20,r:0},{t:30,u:10,p:20,r:0},{t:30,u:10,p:20,r:0},{t:30,u:10,p:20,r:0},{t:30,u:10,p:20,r:0}]
+  },
+  {
+    id:'53528780657', name:'ELLUS', tier:'Enterprise', csm:'Carla Lima', stores:552,
+    score:{total:10,u:0,p:10,r:0},
+    metrics:{engYoY:null,engMeta:null,engM2:null,repYoY:.10,repMeta:null,roasYoY:null,roasM2:null,decisor:null,campeao:null},
+    pts:{engYoY:0,engMeta:0,engM2:0,repYoY:10,repMeta:0,roasYoY:0,roasM2:0,decisor:0,campeao:0},
+    history:[{t:20,u:10,p:10,r:0},{t:15,u:10,p:5,r:0},{t:10,u:0,p:10,r:0},{t:10,u:0,p:10,r:0},{t:10,u:0,p:10,r:0},{t:10,u:0,p:10,r:0}]
+  },
+];
+
+// ══════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════
+function scoreStatus(s){ return s>=70?'saudavel':s>=50?'atencao':'risco'; }
+function statusLabel(s){ return {saudavel:'Saudável',atencao:'Atenção',risco:'Em Risco'}[scoreStatus(s)]; }
+function badgeClass(s){ return {saudavel:'badge-green',atencao:'badge-yellow',risco:'badge-red'}[scoreStatus(s)]; }
+function scoreColor(s){ return {saudavel:'#059669',atencao:'#d97706',risco:'#dc2626'}[scoreStatus(s)]; }
+function fmtRate(v){ if(v===null||v===undefined)return'—'; const pct=(v*100).toFixed(0); return (v>=0?'+':'')+pct+'%'; }
+function subColor(val,max){ const p=val/max; return p>=.7?'#10b981':p>=.5?'#f59e0b':'#ef4444'; }
+function tierBadge(t){ return t==='Enterprise'?'badge-blue':'badge-indigo'; }
+
+let histChart=null;
+
+// ══════════════════════════════════════════
+// FILTER STATE
+// ══════════════════════════════════════════
+function getFiltered(){
+  const csm=document.getElementById('csm-filter').value;
+  const tier=document.getElementById('tier-filter').value;
+  const status=document.getElementById('status-filter').value;
+  return ACCOUNTS.filter(a=>{
+    if(csm!=='Todos'&&a.csm!==csm)return false;
+    if(tier!=='Todos'&&a.tier!==tier)return false;
+    if(status!=='Todos'&&scoreStatus(a.score.total)!==status)return false;
+    return true;
+  }).sort((a,b)=>b.score.total-a.score.total);
+}
+
+function applyFilters(){ renderDashboard(); }
+
+// ══════════════════════════════════════════
+// RENDER DASHBOARD
+// ══════════════════════════════════════════
+function renderDashboard(){
+  document.getElementById('view-dashboard').style.display='';
+  document.getElementById('view-detail').style.display='none';
+  if(histChart){ histChart.destroy(); histChart=null; }
+
+  const accounts=getFiltered();
+  document.getElementById('total-count').textContent=accounts.length;
+
+  // Summary cards
+  const saudavel=accounts.filter(a=>a.score.total>=70).length;
+  const atencao=accounts.filter(a=>a.score.total>=50&&a.score.total<70).length;
+  const risco=accounts.filter(a=>a.score.total<50).length;
+  const avg=accounts.length?Math.round(accounts.reduce((s,a)=>s+a.score.total,0)/accounts.length):0;
+  document.getElementById('summary-cards').innerHTML=`
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px;color:#6b7280;margin:0 0 4px;">Score Médio</p>
+      <p style="font-size:32px;font-weight:800;color:#2563eb;margin:0;">${avg}</p>
+      <p style="font-size:11px;color:#9ca3af;margin:4px 0 0;">de 100 pts</p>
+    </div>
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px;color:#6b7280;margin:0 0 4px;">Saudável ≥ 70</p>
+      <p style="font-size:32px;font-weight:800;color:#059669;margin:0;">${saudavel}</p>
+      <p style="font-size:11px;color:#9ca3af;margin:4px 0 0;">${accounts.length?Math.round(saudavel/accounts.length*100):0}% das contas</p>
+    </div>
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px;color:#6b7280;margin:0 0 4px;">Atenção 50–69</p>
+      <p style="font-size:32px;font-weight:800;color:#d97706;margin:0;">${atencao}</p>
+      <p style="font-size:11px;color:#9ca3af;margin:4px 0 0;">${accounts.length?Math.round(atencao/accounts.length*100):0}% das contas</p>
+    </div>
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px;color:#6b7280;margin:0 0 4px;">Em Risco &lt; 50</p>
+      <p style="font-size:32px;font-weight:800;color:#dc2626;margin:0;">${risco}</p>
+      <p style="font-size:11px;color:#9ca3af;margin:4px 0 0;">${accounts.length?Math.round(risco/accounts.length*100):0}% das contas</p>
+    </div>`;
+
+  // Table rows
+  const tbody=document.getElementById('accounts-body');
+  tbody.innerHTML=accounts.map(a=>{
+    const prev=a.history.length>=2?a.history[a.history.length-2].t:null;
+    const diff=prev!==null?a.score.total-prev:null;
+    const trendHtml=diff===null?'<span style="color:#d1d5db;">—</span>':
+      diff>0?`<span style="color:#059669;font-weight:600;">↑ +${diff}</span>`:
+      diff<0?`<span style="color:#dc2626;font-weight:600;">↓ ${diff}</span>`:
+      `<span style="color:#9ca3af;">→ 0</span>`;
+    return `
+      <tr class="row-hover" onclick="showDetail('${a.id}')" style="border-bottom:1px solid #f3f4f6;">
+        <td style="padding:12px 16px;font-weight:500;color:#111827;">${a.name}</td>
+        <td style="padding:12px 16px;"><span class="badge ${tierBadge(a.tier)}">${a.tier}</span></td>
+        <td style="padding:12px 16px;font-size:13px;color:#6b7280;">${a.csm}</td>
+        <td style="padding:12px 16px;text-align:center;">
+          <span class="badge ${badgeClass(a.score.total)}">${a.score.total} pts</span>
+        </td>
+        <td style="padding:12px 16px;text-align:center;font-weight:600;font-size:14px;color:${subColor(a.score.u,30)}">${a.score.u}/30</td>
+        <td style="padding:12px 16px;text-align:center;font-weight:600;font-size:14px;color:${subColor(a.score.p,40)}">${a.score.p}/40</td>
+        <td style="padding:12px 16px;text-align:center;font-weight:600;font-size:14px;color:${subColor(a.score.r,30)}">${a.score.r}/30</td>
+        <td style="padding:12px 16px;text-align:center;">${trendHtml}</td>
+        <td style="padding:12px 16px;text-align:center;">
+          <span style="color:#2563eb;font-size:13px;font-weight:500;">Ver →</span>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// RENDER ACCOUNT DETAIL
+// ══════════════════════════════════════════
+function showDetail(id){
+  const a=ACCOUNTS.find(x=>x.id===id);
+  if(!a)return;
+  document.getElementById('view-dashboard').style.display='none';
+  document.getElementById('view-detail').style.display='';
+
+  const prev=a.history.length>=2?a.history[a.history.length-2].t:null;
+  const diff=prev!==null?a.score.total-prev:null;
+  const diffHtml=diff===null?'':diff>0?`<p style="font-size:12px;font-weight:600;color:#059669;margin:6px 0 0;">↑ +${diff} pts vs mês anterior</p>`:diff<0?`<p style="font-size:12px;font-weight:600;color:#dc2626;margin:6px 0 0;">↓ ${diff} pts vs mês anterior</p>`:`<p style="font-size:12px;font-weight:500;color:#9ca3af;margin:6px 0 0;">→ Estável vs mês anterior</p>`;
+
+  function metricRow(label,value,pts,maxPts){
+    const ok=pts>0;
+    return `<div class="metric-row">
+      <span style="font-size:13px;color:#4b5563;">${label}</span>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:13px;color:#9ca3af;width:52px;text-align:right;">${fmtRate(value)}</span>
+        <span style="font-size:13px;font-weight:600;width:60px;text-align:right;color:${ok?'#059669':'#9ca3af'}">${ok?'+'+pts:'0'}/${maxPts} pts</span>
+        <span style="font-size:15px;">${ok?'✅':'❌'}</span>
+      </div>
+    </div>`;
+  }
+
+  function contactRow(label,value,pts,maxPts){
+    const ok=pts>0;
+    return `<div class="metric-row">
+      <span style="font-size:13px;color:#4b5563;">${label}</span>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:13px;color:#9ca3af;width:52px;text-align:right;">${value||'—'}</span>
+        <span style="font-size:13px;font-weight:600;width:60px;text-align:right;color:${ok?'#059669':'#9ca3af'}">${ok?'+'+pts:'0'}/${maxPts} pts</span>
+        <span style="font-size:15px;">${ok?'✅':'❌'}</span>
+      </div>
+    </div>`;
+  }
+
+  function pillarBar(label,val,max,color){
+    const pct=Math.round(val/max*100);
+    return `<div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+        <span style="font-size:13px;font-weight:500;color:#374151;">${label}</span>
+        <span style="font-size:13px;font-weight:700;color:${subColor(val,max)}">${val}/${max}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${pct}%;background:${color};"></div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('detail-content').innerHTML=`
+    <!-- Account header -->
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:20px;">
+      <div style="flex:1;min-width:200px;">
+        <h1 style="font-size:22px;font-weight:700;color:#111827;margin:0 0 6px;">${a.name}</h1>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge ${tierBadge(a.tier)}">${a.tier}</span>
+          <span style="font-size:13px;color:#6b7280;">CSM: ${a.csm}</span>
+          <span style="font-size:13px;color:#d1d5db;">·</span>
+          <span style="font-size:13px;color:#6b7280;">${a.stores} lojas</span>
+        </div>
+      </div>
+      <div class="card" style="text-align:center;min-width:180px;flex-shrink:0;">
+        <p style="font-size:12px;color:#9ca3af;margin:0 0 2px;">Health Score — Abr/25</p>
+        <p style="font-size:52px;font-weight:900;color:${scoreColor(a.score.total)};margin:0;line-height:1.1;">${a.score.total}</p>
+        <p style="font-size:11px;color:#9ca3af;margin:2px 0 6px;">de 100 pts</p>
+        <span class="badge ${badgeClass(a.score.total)}">${statusLabel(a.score.total)}</span>
+        ${diffHtml}
+      </div>
+    </div>
+
+    <!-- Sub-scores -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+      <div class="card" style="text-align:center;">
+        <p style="font-size:12px;font-weight:600;color:#059669;margin:0 0 2px;">USABILIDADE</p>
+        <p style="font-size:28px;font-weight:800;color:#059669;margin:0;">${a.score.u}</p>
+        <p style="font-size:11px;color:#9ca3af;margin:2px 0 0;">de 30 pts</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <p style="font-size:12px;font-weight:600;color:#7c3aed;margin:0 0 2px;">PERFORMANCE</p>
+        <p style="font-size:28px;font-weight:800;color:#7c3aed;margin:0;">${a.score.p}</p>
+        <p style="font-size:11px;color:#9ca3af;margin:2px 0 0;">de 40 pts</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <p style="font-size:12px;font-weight:600;color:#d97706;margin:0 0 2px;">RELACIONAMENTO</p>
+        <p style="font-size:28px;font-weight:800;color:#d97706;margin:0;">${a.score.r}</p>
+        <p style="font-size:11px;color:#9ca3af;margin:2px 0 0;">de 30 pts</p>
+      </div>
+    </div>
+
+    <!-- History Chart -->
+    <div class="card" style="margin-bottom:20px;">
+      <h3 style="font-size:15px;font-weight:600;color:#111827;margin:0 0 16px;">Evolução do Health Score — últimos 6 meses</h3>
+      <canvas id="histChart" height="100"></canvas>
+    </div>
+
+    <!-- Pillar breakdown bars -->
+    <div class="card" style="margin-bottom:16px;">
+      <h3 style="font-size:15px;font-weight:600;color:#111827;margin:0 0 16px;">Pontuação por Pilar</h3>
+      ${pillarBar('Usabilidade (Engajamento)',a.score.u,30,'#10b981')}
+      ${pillarBar('Performance (Representatividade + ROAS)',a.score.p,40,'#8b5cf6')}
+      ${pillarBar('Relacionamento',a.score.r,30,'#f59e0b')}
+    </div>
+
+    <!-- Usabilidade breakdown -->
+    <div class="card" style="margin-bottom:16px;">
+      <h3 style="font-size:15px;font-weight:600;color:#059669;margin:0 0 12px;">Usabilidade — Engajamento (30 pts)</h3>
+      ${metricRow('Engajamento Ano x Ano (YoY)',a.metrics.engYoY,a.pts.engYoY,10)}
+      ${metricRow('Engajamento vs Meta (valor fixo)',a.metrics.engMeta,a.pts.engMeta,10)}
+      ${metricRow('Engajamento vs Média M-2',a.metrics.engM2,a.pts.engM2,10)}
+    </div>
+
+    <!-- Performance breakdown -->
+    <div class="card" style="margin-bottom:16px;">
+      <h3 style="font-size:15px;font-weight:600;color:#7c3aed;margin:0 0 12px;">Performance (40 pts)</h3>
+      <p style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px;">Representatividade (20 pts)</p>
+      ${metricRow('Representatividade Ano x Ano (YoY)',a.metrics.repYoY,a.pts.repYoY,10)}
+      ${metricRow('Representatividade vs Meta (valor fixo)',a.metrics.repMeta,a.pts.repMeta,10)}
+      <p style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px;">ROAS (20 pts)</p>
+      ${metricRow('ROAS Ano x Ano (YoY)',a.metrics.roasYoY,a.pts.roasYoY,10)}
+      ${metricRow('ROAS vs Média M-2',a.metrics.roasM2,a.pts.roasM2,10)}
+    </div>
+
+    <!-- Relacionamento breakdown -->
+    <div class="card" style="margin-bottom:32px;">
+      <h3 style="font-size:15px;font-weight:600;color:#d97706;margin:0 0 12px;">Relacionamento (30 pts)</h3>
+      ${contactRow('Contact Rate — Decisor',a.metrics.decisor,a.pts.decisor,15)}
+      ${contactRow('Contact Rate — Campeão',a.metrics.campeao,a.pts.campeao,15)}
+    </div>
+  `;
+
+  // Render chart
+  setTimeout(()=>{
+    if(histChart){ histChart.destroy(); }
+    const ctx=document.getElementById('histChart');
+    if(!ctx)return;
+    histChart=new Chart(ctx,{
+      type:'line',
+      data:{
+        labels:MONTHS,
+        datasets:[
+          {label:'Health Score',data:a.history.map(h=>h.t),borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.1)',tension:.3,fill:true,pointRadius:4,pointHoverRadius:6,borderWidth:2.5},
+          {label:'Usabilidade',data:a.history.map(h=>h.u),borderColor:'#10b981',backgroundColor:'transparent',tension:.3,pointRadius:3,borderWidth:1.5,borderDash:[4,4]},
+          {label:'Performance',data:a.history.map(h=>h.p),borderColor:'#8b5cf6',backgroundColor:'transparent',tension:.3,pointRadius:3,borderWidth:1.5,borderDash:[4,4]},
+          {label:'Relacionamento',data:a.history.map(h=>h.r),borderColor:'#f59e0b',backgroundColor:'transparent',tension:.3,pointRadius:3,borderWidth:1.5,borderDash:[4,4]},
+        ]
+      },
+      options:{
+        responsive:true,
+        interaction:{mode:'index',intersect:false},
+        plugins:{
+          legend:{position:'bottom',labels:{font:{size:12},usePointStyle:true,padding:16}},
+          tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y} pts`}}
+        },
+        scales:{
+          y:{min:0,max:100,ticks:{stepSize:10,font:{size:11}},grid:{color:'rgba(0,0,0,.05)'}},
+          x:{ticks:{font:{size:11}},grid:{display:false}}
+        }
+      }
+    });
+  },50);
+}
+
+function showDashboard(){
+  document.getElementById('view-dashboard').style.display='';
+  document.getElementById('view-detail').style.display='none';
+  if(histChart){ histChart.destroy(); histChart=null; }
+}
+
+// INIT
+renderDashboard();
+</script>
+</body>
+</html>
